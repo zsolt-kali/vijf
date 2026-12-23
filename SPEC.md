@@ -311,6 +311,22 @@ Saved data and restored backups both go through `migrate()` in `web/index.html`:
   "vijf / Study Dutch") and inline (the text "vijf"). On tinted faces the top bar takes the
   face's accent colour and the rest are white; on full-colour faces the top bar is vijf yellow
   and the rest light, as in the icon. It shows no counts.
+- **Nudges:** so you don't have to remember to open vijf, the watch comes to you.
+  - At set hours (9:00, 13:00 and 19:00 unless you change them) a notification shows one word due
+    today, from any deck: the lowest box first, then the card due longest. Each nudge of a day
+    shows a different word; a nudge with no word left for it, or on a day with nothing due, is
+    skipped.
+  - The glance shows the word in your language. The long look shows it filling the screen;
+    scrolling down shows the Dutch on yellow, then **Not yet** and **I know it**. Answering there
+    counts as an answer in the app (box, spacing, days in a row, sent to the phone) without
+    opening vijf. A word answered since in the app or on the phone isn't answered twice.
+  - After an answer, the next word due comes up a moment later, up to 3 words per nudge.
+  - Tapping the notification opens vijf at that word's deck. While vijf is open, no nudge shows.
+  - **Nudges** under the deck list: a switch (on by default; its line says the hours or "No
+    nudges") and, while on, the hours 6:00 to 22:00 to pick from (any number, at least one).
+    The setting is kept on the watch. If notifications for vijf are off, it says so in red.
+  - Nudges are planned a week ahead and again whenever the words or the setting change, so
+    they always show a word that is due.
 - Always dark (watchOS), using the dark value of every colour token.
 - **Offline:** the watch keeps its own copy of the decks, so it works without the phone nearby.
 - **Sync** (WatchConnectivity):

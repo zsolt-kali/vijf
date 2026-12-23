@@ -66,6 +66,9 @@ web CSS or the Swift colours drift from it.
   study. The card fills the screen without a border, tap flips it, and **Not yet** / **I know it**
   sit side by side below it as 44pt `danger` / `success` fills. The position counter ("3 / 12")
   sits in the top bar. No cog: editing happens on the phone.
+- **Watch nudges:** a notification's long look shows the card's front filling the screen, then,
+  scrolling down, the Dutch on `signal` yellow, then the system's **Not yet** (red) / **I know it**
+  buttons in that order. Its title is the word in your language; the body "Do you know it in Dutch?".
 - **Watch complication:** the mark, drawn as shapes. On tinted faces the top bar takes the face's
   accent colour and the other bars stay white; on full-colour faces the top bar is `signal` yellow
   and the rest light, as in the icon. Inline complications show the word "vijf".

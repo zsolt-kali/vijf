@@ -1,10 +1,22 @@
 import SwiftUI
+import UserNotifications
 import VijfKit
 
 @main
 struct VijfWatchApp: App {
-    @State private var model = WatchModel()
+    @State private var model: WatchModel
     @Environment(\.scenePhase) private var phase
+    /// Set up before launch finishes, so an answer to a nudge reaches the app even when it
+    /// wasn't running.
+    private let nudgeDelegate = NudgeDelegate()
+
+    init() {
+        let model = WatchModel()
+        _model = State(initialValue: model)
+        nudgeDelegate.model = model
+        UNUserNotificationCenter.current().delegate = nudgeDelegate
+        Nudges.registerCategory()
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -14,6 +26,8 @@ struct VijfWatchApp: App {
         .onChange(of: phase) {
             if phase == .active { model.becameActive() }
         }
+
+        WKNotificationScene(controller: NudgeController.self, category: Nudges.category)
     }
 }
 
@@ -21,6 +35,7 @@ enum WatchRoute: Hashable {
     case deck(Int)
     case study
     case browse
+    case nudges
 }
 
 /// Deck → boxes → study, as on the phone. With exactly one deck it opens straight into it.
@@ -36,11 +51,21 @@ struct WatchRoot: View {
                     case .deck(let id): DeckBoxesView(deckId: id, path: $path)
                     case .study: WatchStudyView()
                     case .browse: WatchBrowseView()
+                    case .nudges: NudgeSettingsView()
                     }
                 }
         }
         .onAppear(perform: openOnlyDeck)
         .onChange(of: model.library.decks.map(\.id)) { openOnlyDeck() }
+        .onChange(of: model.openDeck) { openTappedDeck() }
+        .onAppear(perform: openTappedDeck)
+    }
+
+    /// A tapped nudge: its deck's boxes.
+    private func openTappedDeck() {
+        guard let id = model.openDeck else { return }
+        model.openDeck = nil
+        if model.library.deck(id) != nil { path = [.deck(id)] }
     }
 
     private func openOnlyDeck() {
@@ -68,6 +93,16 @@ struct DeckListView: View {
                         ForEach(library.decks) { deck in
                             DeckRow(deck: deck, path: $path)
                         }
+                    }
+                    Section {
+                        Button { path.append(.nudges) } label: {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Nudges").font(.system(size: 15, weight: .bold)).foregroundStyle(VJ.ink)
+                                Text((model.nudges.on ? model.nudges.hoursText : "Off").uppercased())
+                                    .font(.system(size: 10, design: .monospaced)).foregroundStyle(VJ.mute)
+                            }
+                        }
+                        .listRowBackground(VJ.card)
                     } footer: {
                         // The same commit as the iPhone's Backup screen shows, since both are built together.
                         Text(AppVersion.text()).font(.system(size: 10, design: .monospaced)).foregroundStyle(VJ.mute)
