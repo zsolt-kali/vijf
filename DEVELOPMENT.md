@@ -323,3 +323,14 @@ then, with the bubble no longer needed, a plain Settings switch, on by default (
 show under the word whenever a card has one. Web keeps `vijf-examples` but stores only "off"
 (`'0'`), and an older `'1'` still reads as on.
 *Considered:* keeping the bubble as a per-card override (against: two controls for one thing).
+
+### 31. Nudges: answer from a Watch notification, scheduled on the watch
+Opening the app was the hardest part of studying, so the Watch now brings a due word to you three
+times a day (#70), to answer with **Not yet** / **I know it** right in the notification, with the
+Dutch below the fold of the long look. They are local notifications, planned a week ahead by the
+watch and planned again on every change, so there is no server, and each one shows a word that is
+due. The rules (which word, which hours, the next word) are VijfKit's `Nudge`; the watch app only
+schedules them. The setting lives on the watch, because that is where the nudges show.
+*Considered:* a plain "5 words due" reminder (against: you'd still have to open the app); browser
+notifications for the web app (against: without a push server they need the vijf tab open, and
+Safari shows no buttons in them).

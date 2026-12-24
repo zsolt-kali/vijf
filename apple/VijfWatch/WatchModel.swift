@@ -17,11 +17,19 @@ final class WatchModel {
     /// The phone's "Not yet" setting, as last sent with the library; kept in a file so it holds
     /// while the phone is away.
     private(set) var miss: MissRule = .oneDown
+    /// Nudges on or off and their hours (SPEC.md → Apple Watch → Nudges); kept on the watch.
+    private(set) var nudges: Nudge.Settings = .standard
+    /// False when notifications for vijf are turned off on the watch, so nudges can't show.
+    private(set) var nudgesAllowed = true
+    /// A deck to open, from a tapped nudge; `WatchRoot` opens it and clears this.
+    var openDeck: Int?
 
     private let url: URL
     private let link = PhoneLink()
     /// The last library the phone sent, to tell which of the watch's answers it hasn't applied.
     private var lastFromPhone: Library?
+    /// Planning nudges, one run after the other.
+    private var planTask: Task<Void, Never>?
 
     init(url: URL = URL.applicationSupportDirectory.appending(path: "vijf.json")) {
         self.url = url
@@ -29,10 +37,13 @@ final class WatchModel {
         miss = (try? Data(contentsOf: missURL)).flatMap { MissRule(rawValue: String(decoding: $0, as: UTF8.self)) } ?? .oneDown
         link.onLibrary = { [weak self] phone, miss in self?.receive(phone, miss: miss) }
         link.onReachable = { [weak self] in self?.sendUnsent() }
+        nudges = Nudge.Settings.decode(try? Data(contentsOf: nudgesURL))
         link.start()
+        planNudges()
     }
 
     private var missURL: URL { url.deletingPathExtension().appendingPathExtension("miss") }
+    private var nudgesURL: URL { url.deletingPathExtension().appendingPathExtension("nudges") }
 
     func receive(_ phone: Library, miss: MissRule? = nil) {
         if let miss, miss != self.miss {
@@ -49,6 +60,7 @@ final class WatchModel {
     func becameActive() {
         link.refresh()
         sendUnsent()
+        planNudges()
     }
 
     /// Re-sends every answer the phone's last copy doesn't have. Applying an answer twice is
@@ -66,6 +78,12 @@ final class WatchModel {
 
     func answer(known: Bool) {
         guard let id = study?.currentCardId else { return }
+        record(id, known: known)
+        study?.answer(known: known)
+    }
+
+    /// An answer, in a session or from a nudge: saved, counted toward the day, sent to the phone.
+    private func record(_ id: Int, known: Bool) {
         var l = library, now = Int64.nowMillis
         l.answer(id, known: known, now: now, miss: miss)
         l.markDoneIfClear()   // answers on the watch count toward the day too
@@ -73,7 +91,44 @@ final class WatchModel {
         if let review = Sync.review(afterAnswering: id, known: known, in: l, now: now) {
             link.send([review], doneDays: l.doneDays)
         }
-        study?.answer(known: known)
+    }
+
+    // MARK: Nudges
+
+    /// Not yet / I know it on a nudge. A word no longer due (answered since in the app or on the
+    /// phone) isn't answered twice. Then the next word due, as the nudge's next step.
+    /// Returns once the notifications are in place, since the app may be suspended right after.
+    func answerNudge(card id: Int, known: Bool, step: Int) async {
+        guard let card = library.card(id), card.isDue(dayStart: Day.start()) else { return }
+        record(id, known: known)
+        if nudges.on, let next = Nudge.next(after: step, in: library) {
+            planNudges { await Nudges.showNext(next, step: step + 1) }
+        }
+        await planTask?.value
+    }
+
+    /// A tapped nudge opens its word's deck.
+    func openNudge(card id: Int) {
+        if let card = library.card(id) { openDeck = card.deckId }
+    }
+
+    func setNudges(_ settings: Nudge.Settings) {
+        nudges = settings
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? settings.encoded().write(to: nudgesURL, options: .atomic)
+        planNudges()
+    }
+
+    /// Plans every nudge again from the library as it is now, then runs `then`.
+    private func planNudges(then: (@Sendable () async -> Void)? = nil) {
+        let library = library, settings = nudges, previous = planTask
+        planTask = Task {
+            await previous?.value
+            let allowed = settings.on ? await Nudges.allowed() : true
+            await MainActor.run { self.nudgesAllowed = allowed }
+            await Nudges.schedule(Nudge.plan(library, settings: settings), library: library)
+            await then?()
+        }
     }
 
     /// Go again, between two box 1 rounds.
@@ -88,6 +143,7 @@ final class WatchModel {
         library = l
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? Backup.encode(l).write(to: url, options: .atomic)
+        planNudges()
     }
 }
 
