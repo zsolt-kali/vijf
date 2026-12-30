@@ -127,3 +127,40 @@ private func lib(_ n: Int) -> Library { Library(cards: (1...n).map { card($0) },
         #expect(Challenge.todayText(answered: 3, goal: nil) == "Today: 3")
     }
 }
+
+@Suite struct ChallengeDeckTests {
+    /// Cards 1–4 in deck 1, 5–8 in deck 2, all due.
+    let two = Library(cards: (1...8).map { Card(id: $0, deckId: $0 <= 4 ? 1 : 2, native: "n\($0)", dutch: "d\($0)",
+                                                createdAt: Int64($0)) },
+                      nextId: 9, decks: [Deck(id: 1, name: "Home", createdAt: 0), Deck(id: 2, name: "Work", createdAt: 1)],
+                      nextDeckId: 3)
+
+    @Test func everyDeckIsInByDefaultAndANewDeckJoins() {
+        let s = Nudge.Settings.standard
+        #expect(s.skippedDecks.isEmpty && s.includes(deck: 1) && s.includes(deck: 99))
+        // Saved by the version before deck choice.
+        #expect(Nudge.Settings.decode(Data(#"{"on":true,"hours":[9],"words":10}"#.utf8)).skippedDecks.isEmpty)
+        let out = Nudge.Settings(skippedDecks: [2, 2])
+        #expect(out.skippedDecks == [2])
+        #expect(Nudge.Settings.decode(out.encoded()) == out)
+    }
+
+    @Test func challengesAndNudgesUseOnlyTheDecksLeftIn() throws {
+        let s = Nudge.Settings(skippedDecks: [1])
+        #expect(try #require(Challenge(library: two, size: 5, skipping: s.skippedDecks)).cardIds == [5, 6, 7, 8])
+        #expect(Challenge(library: two, size: 5, skipping: [1, 2]) == nil)
+        let cal = Calendar.current
+        let eight = cal.date(bySettingHour: 8, minute: 0, second: 0, of: Date())!
+        let p = Nudge.plan(two, settings: s, now: eight, days: 1)
+        #expect(p.map(\.words) == [4] && p.first?.firstCardId == 5)
+    }
+
+    @Test func switchingADeckKeepsAtLeastOne() {
+        var s = Nudge.Settings.standard
+        s = s.toggling(deck: 1, in: two)
+        #expect(s.skippedDecks == [1])
+        #expect(s.toggling(deck: 2, in: two) == s)   // the last one stays in
+        s = s.toggling(deck: 1, in: two)
+        #expect(s.skippedDecks.isEmpty)
+    }
+}

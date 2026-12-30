@@ -1,7 +1,7 @@
 import SwiftUI
 import VijfKit
 
-/// Nudges on or off, the words per challenge, and the hours the nudges come at (any number, at least one).
+/// Nudges on or off, the words per challenge, the decks challenges use, and the hours the nudges come at (any number, at least one).
 struct NudgeSettingsView: View {
     @Environment(WatchModel.self) private var model
 
@@ -43,6 +43,27 @@ struct NudgeSettingsView: View {
                     }
                     .listRowBackground(VJ.card)
                     .accessibilityAddTraits(picked ? .isSelected : [])
+                }
+            }
+            // Which decks challenges take words from; at least one stays checked.
+            if !model.library.decks.isEmpty {
+                Section("Decks") {
+                    ForEach(model.library.decks) { deck in
+                        let picked = s.includes(deck: deck.id)
+                        Button {
+                            model.setNudges(s.toggling(deck: deck.id, in: model.library))
+                        } label: {
+                            HStack {
+                                Text(deck.name).font(.system(size: 15, weight: picked ? .bold : .regular))
+                                    .lineLimit(2)
+                                Spacer()
+                                if picked { Text("✓").foregroundStyle(VJ.ink) }
+                            }
+                            .foregroundStyle(picked ? VJ.ink : VJ.mute)
+                        }
+                        .listRowBackground(VJ.card)
+                        .accessibilityAddTraits(picked ? .isSelected : [])
+                    }
                 }
             }
             if s.on {

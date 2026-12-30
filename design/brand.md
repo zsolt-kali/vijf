@@ -71,7 +71,8 @@ web CSS or the Swift colours drift from it.
 - **Watch challenge:** the study screen with "Challenge" as its title; its end screen, like the
   round's, is a heavy heading ("Challenge done."), a `mute` note ("4 of 5 known."), the day in mono
   ("TODAY: 8 / 15"), then the system buttons **5 more** and **Done**. The Challenge row sits first
-  in the deck list, with a mono `mute` line.
+  in the deck list, with a mono `mute` line. On the Nudges screen, words per challenge, decks
+  and hours are lists with an `ink` "✓" on the chosen rows (bold) and `mute` on the others.
 - **Watch complication:** the mark, drawn as shapes. On tinted faces the top bar takes the face's
   accent colour and the other bars stay white; on full-colour faces the top bar is `signal` yellow
   and the rest light, as in the icon. Inline complications show the word "vijf".

@@ -102,8 +102,11 @@ final class WatchModel {
 
     /// A new challenge of the setting's size; nil when nothing is due.
     func startChallenge() {
-        challenge = Challenge(library: library, size: nudges.words)
+        challenge = Challenge(library: library, size: nudges.words, skipping: nudges.skippedDecks)
     }
+
+    /// The words due today in the decks challenges include, in challenge order.
+    var challengeDue: [Card] { Nudge.due(in: library, dayStart: Day.start(), skipping: nudges.skippedDecks) }
 
     /// A tapped nudge (`fresh`: a new challenge) or the deck list's Challenge row (carries on
     /// with an unfinished one).
@@ -143,7 +146,8 @@ final class WatchModel {
             await previous?.value
             let allowed = settings.on ? await Nudges.allowed() : true
             await MainActor.run { self.nudgesAllowed = allowed }
-            await Nudges.schedule(Nudge.plan(library, settings: settings, quietUntil: quiet), library: library)
+            await Nudges.schedule(Nudge.plan(library, settings: settings, quietUntil: quiet), library: library,
+                                  skipping: settings.skippedDecks)
         }
     }
 

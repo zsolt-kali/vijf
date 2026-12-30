@@ -31,11 +31,11 @@ enum Nudges {
     }
 
     /// Replaces every planned nudge with `plan`. Nudges already shown go once nothing is due.
-    static func schedule(_ plan: [Nudge.Planned], library: Library) async {
+    static func schedule(_ plan: [Nudge.Planned], library: Library, skipping: [Int]) async {
         let center = UNUserNotificationCenter.current()
         let pending = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("nudge-") }
         center.removePendingNotificationRequests(withIdentifiers: pending)
-        if Nudge.due(in: library, dayStart: Day.start()).isEmpty {
+        if Nudge.due(in: library, dayStart: Day.start(), skipping: skipping).isEmpty {
             let shown = await center.deliveredNotifications().map(\.request.identifier).filter { $0.hasPrefix("nudge-") }
             center.removeDeliveredNotifications(withIdentifiers: shown)
         }

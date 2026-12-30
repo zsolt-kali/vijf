@@ -314,13 +314,13 @@ Saved data and restored backups both go through `migrate()` in `web/index.html`:
 - **Nudges:** so you don't have to remember to open vijf, the watch comes to you.
   - At set hours (9:00, 13:00 and 19:00 unless you change them) a notification says
     "5 words for you" and "First: the house" (the first word). Each nudge of a day is for the
-    next words due that day, so a nudge with no word left for it, or on a day with nothing due,
+    next words due that day in the included decks, so a nudge with no word left for it, or on a day with nothing due,
     is skipped; so is a nudge in the 2 hours after a finished challenge.
   - **Start** on the notification (or tapping it) opens vijf at a new challenge. While vijf is
     open, no nudge shows.
   - Nudges are planned a week ahead and again whenever the words or the setting change.
-- **The challenge:** a few due words from every deck, the lowest box first, then the card due
-  longest.
+- **The challenge:** a few due words from the decks it includes (all of them unless you leave
+  some out), the lowest box first, then the card due longest.
   - As many words as **Words per challenge** (5, 10 or 15; 5 by default), or fewer when fewer
     are due.
   - The study card (tap to flip) with **Not yet** / **I know it**, the counter ("2 / 5")
@@ -333,7 +333,9 @@ Saved data and restored backups both go through `migrate()` in `web/index.html`:
   - **Challenge** is the first row of the deck list, with "5 words · Today: 5 / 15", "Continue ·
     2 / 5" for an unfinished challenge (it carries on until a nudge starts a new one), or
     "Done for today" (greyed out).
-  - **Nudges** under the deck list: **Words per challenge**, a switch (on by default; its line
+  - **Nudges** under the deck list: **Words per challenge**; **Decks**, every deck with a
+    checkmark when challenges include it (all by default; at least one stays checked; the
+    setting keeps the decks left out, so a deck new from the phone is included); a switch (on by default; its line
     says the hours or "No nudges") and, while on, the hours 6:00 to 22:00 to pick from (any
     number, at least one). The setting is kept on the watch. If notifications for vijf are off,
     it says so in red.

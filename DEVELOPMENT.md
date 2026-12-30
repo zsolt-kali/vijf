@@ -344,3 +344,11 @@ miss is due tomorrow anyway), so it stays about a minute. "Today" counts every w
 today, so studying a deck counts too, and the goal is simply nudges × words, with no second streak.
 *Considered:* keeping answers in the notification (against: two ways to do one thing), a separate
 challenge streak (against: Days in a row already says whether the day is done).
+
+### 33. Challenge decks are kept as the ones left out
+Challenges can skip decks (#74), chosen on the Watch's Nudges screen with a checkmark per deck.
+The setting stores the decks left out, not the ones in, so a deck made on the phone later is in
+challenges without a visit to the setting, and a deleted deck needs no clean-up. At least one deck
+stays in, so a challenge always has somewhere to take words from.
+*Considered:* an "In challenges" switch on each deck's boxes screen (against: one list shows them
+all at a glance).
