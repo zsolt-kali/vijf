@@ -4,18 +4,39 @@ import Foundation
 /// "5 words for you"; tapping the notification opens a challenge (`Challenge`). These are the
 /// rules: the setting, and which nudges there are. Scheduling the notifications is the watch app's job.
 public enum Nudge {
-    /// On or off, the hours of the day the nudges come at, and the words per challenge. Saved on the watch.
+    /// On or off, the hours of the day the nudges come at, the words per challenge, and the decks
+    /// left out of challenges. Saved on the watch.
     public struct Settings: Codable, Equatable, Sendable {
         public var on: Bool
         /// Hours of the day (0–23), in order, no repeats.
         public var hours: [Int]
         /// Words per challenge: one of `wordChoices`.
         public var words: Int
+        /// The decks challenges leave out, by id, sorted. Kept as the ones left out so a new deck
+        /// from the phone is in challenges straight away.
+        public var skippedDecks: [Int]
 
-        public init(on: Bool = true, hours: [Int] = [9, 13, 19], words: Int = 5) {
+        public init(on: Bool = true, hours: [Int] = [9, 13, 19], words: Int = 5, skippedDecks: [Int] = []) {
             self.on = on
             self.hours = Settings.clean(hours)
             self.words = Settings.wordChoices.contains(words) ? words : 5
+            self.skippedDecks = Array(Set(skippedDecks)).sorted()
+        }
+
+        /// Whether challenges include this deck.
+        public func includes(deck id: Int) -> Bool { !skippedDecks.contains(id) }
+
+        /// The setting with a deck switched in or out. The last deck in `library` still included
+        /// stays in: challenges always have at least one deck.
+        public func toggling(deck id: Int, in library: Library) -> Settings {
+            var s = self
+            if includes(deck: id) {
+                guard library.decks.contains(where: { $0.id != id && includes(deck: $0.id) }) else { return self }
+                s.skippedDecks = (skippedDecks + [id]).sorted()
+            } else {
+                s.skippedDecks.removeAll { $0 == id }
+            }
+            return s
         }
 
         public static let standard = Settings()
@@ -28,7 +49,8 @@ public enum Nudge {
             let h = Settings.clean((try? c.decode([Int].self, forKey: .hours)) ?? [])
             self.init(on: (try? c.decode(Bool.self, forKey: .on)) ?? true,
                       hours: h.isEmpty ? Settings.standard.hours : h,
-                      words: (try? c.decode(Int.self, forKey: .words)) ?? 5)
+                      words: (try? c.decode(Int.self, forKey: .words)) ?? 5,
+                      skippedDecks: (try? c.decode([Int].self, forKey: .skippedDecks)) ?? [])
         }
 
         static func clean(_ hours: [Int]) -> [Int] { Array(Set(hours.filter { (0...23).contains($0) })).sorted() }
@@ -63,11 +85,11 @@ public enum Nudge {
         public let firstCardId: Int
     }
 
-    /// The cards due on the day starting at `dayStart`, in every deck, in the order challenges
-    /// show them: the lowest box first, then the card due longest, then the oldest.
-    public static func due(in library: Library, dayStart: Int64, calendar: Calendar = .current) -> [Card] {
+    /// The cards due on the day starting at `dayStart`, in every deck but `skipping`, in the order
+    /// challenges show them: the lowest box first, then the card due longest, then the oldest.
+    public static func due(in library: Library, dayStart: Int64, skipping: [Int] = [], calendar: Calendar = .current) -> [Card] {
         library.cards
-            .filter { $0.isDue(dayStart: dayStart, calendar: calendar) }
+            .filter { !skipping.contains($0.deckId) && $0.isDue(dayStart: dayStart, calendar: calendar) }
             .sorted {
                 let a = ($0.box, $0.dueDay(calendar: calendar) ?? .min, $0.createdAt, $0.id)
                 let b = ($1.box, $1.dueDay(calendar: calendar) ?? .min, $1.createdAt, $1.id)
@@ -86,7 +108,8 @@ public enum Nudge {
         var planned: [Planned] = []
         for d in 0..<days {
             guard let day = calendar.date(byAdding: .day, value: d, to: today) else { continue }
-            let cards = due(in: library, dayStart: Day.start(of: day, calendar: calendar), calendar: calendar)
+            let cards = due(in: library, dayStart: Day.start(of: day, calendar: calendar),
+                            skipping: settings.skippedDecks, calendar: calendar)
             var next = 0
             for hour in settings.hours {
                 guard let at = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day), at > now,
@@ -112,9 +135,9 @@ public struct Challenge: Equatable, Sendable {
     public private(set) var answered = 0
     public private(set) var known = 0
 
-    /// The first `size` words due today; nil when nothing is due.
-    public init?(library: Library, size: Int, now: Date = Date(), calendar: Calendar = .current) {
-        let ids = Nudge.due(in: library, dayStart: Day.start(of: now, calendar: calendar), calendar: calendar)
+    /// The first `size` words due today, from every deck but `skipping`; nil when nothing is due.
+    public init?(library: Library, size: Int, skipping: [Int] = [], now: Date = Date(), calendar: Calendar = .current) {
+        let ids = Nudge.due(in: library, dayStart: Day.start(of: now, calendar: calendar), skipping: skipping, calendar: calendar)
             .prefix(size).map(\.id)
         guard !ids.isEmpty else { return nil }
         cardIds = ids

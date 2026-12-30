@@ -33,7 +33,7 @@ struct ChallengeView: View {
                 }
             }
         } else {
-            let more = min(Nudge.due(in: model.library, dayStart: Day.start()).count, model.nudges.words)
+            let more = min(model.challengeDue.count, model.nudges.words)
             ScrollView {
                 VStack(spacing: 8) {
                     Text(model.challenge == nil ? "Nothing due." : "Challenge done.")
@@ -71,7 +71,7 @@ struct ChallengeRow: View {
     @Binding var path: [WatchRoute]
 
     var body: some View {
-        let due = Nudge.due(in: model.library, dayStart: Day.start()).count
+        let due = model.challengeDue.count
         let open = model.challenge.flatMap { $0.isDone ? nil : $0 }
         let line = open.map { "Continue · \($0.position) / \($0.total)" }
             ?? (due == 0 ? "Done for today · " : "\(min(due, model.nudges.words)) words · ") + model.todayText
