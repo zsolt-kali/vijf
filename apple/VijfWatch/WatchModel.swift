@@ -21,8 +21,13 @@ final class WatchModel {
     private(set) var nudges: Nudge.Settings = .standard
     /// False when notifications for vijf are turned off on the watch, so nudges can't show.
     private(set) var nudgesAllowed = true
-    /// A deck to open, from a tapped nudge; `WatchRoot` opens it and clears this.
-    var openDeck: Int?
+    /// The challenge in progress, or nil (SPEC.md → Apple Watch → the challenge). It stays
+    /// while you leave it unfinished; a tapped nudge starts a new one.
+    private(set) var challenge: Challenge?
+    /// Set by a tapped nudge; `WatchRoot` shows the challenge and clears this.
+    var showChallenge = false
+    /// Nudges stay quiet until then, after a finished challenge.
+    private var quietUntil: Date?
 
     private let url: URL
     private let link = PhoneLink()
@@ -95,21 +100,33 @@ final class WatchModel {
 
     // MARK: Nudges
 
-    /// Not yet / I know it on a nudge. A word no longer due (answered since in the app or on the
-    /// phone) isn't answered twice. Then the next word due, as the nudge's next step.
-    /// Returns once the notifications are in place, since the app may be suspended right after.
-    func answerNudge(card id: Int, known: Bool, step: Int) async {
-        guard let card = library.card(id), card.isDue(dayStart: Day.start()) else { return }
-        record(id, known: known)
-        if nudges.on, let next = Nudge.next(after: step, in: library) {
-            planNudges { await Nudges.showNext(next, step: step + 1) }
-        }
-        await planTask?.value
+    /// A new challenge of the setting's size; nil when nothing is due.
+    func startChallenge() {
+        challenge = Challenge(library: library, size: nudges.words)
     }
 
-    /// A tapped nudge opens its word's deck.
-    func openNudge(card id: Int) {
-        if let card = library.card(id) { openDeck = card.deckId }
+    /// A tapped nudge (`fresh`: a new challenge) or the deck list's Challenge row (carries on
+    /// with an unfinished one).
+    func openChallenge(fresh: Bool) {
+        if fresh || challenge == nil || challenge?.isDone == true { startChallenge() }
+        showChallenge = true
+    }
+
+    /// Not yet / I know it in the challenge. Skips a word no longer due (answered since on the
+    /// phone), so it isn't answered twice.
+    func answerChallenge(known: Bool) {
+        guard let id = challenge?.currentCardId else { return }
+        if library.card(id)?.isDue(dayStart: Day.start()) == true { record(id, known: known) }
+        challenge?.answer(known: known)
+        if challenge?.isDone == true {
+            quietUntil = Date().addingTimeInterval(Nudge.quietAfterChallenge)
+            planNudges()
+        }
+    }
+
+    /// "Today: 10 / 15" on the deck list and the end of a challenge.
+    var todayText: String {
+        Challenge.todayText(answered: Challenge.answeredToday(in: library), goal: nudges.dailyGoal)
     }
 
     func setNudges(_ settings: Nudge.Settings) {
@@ -119,15 +136,14 @@ final class WatchModel {
         planNudges()
     }
 
-    /// Plans every nudge again from the library as it is now, then runs `then`.
-    private func planNudges(then: (@Sendable () async -> Void)? = nil) {
-        let library = library, settings = nudges, previous = planTask
+    /// Plans every nudge again from the library as it is now.
+    private func planNudges() {
+        let library = library, settings = nudges, quiet = quietUntil, previous = planTask
         planTask = Task {
             await previous?.value
             let allowed = settings.on ? await Nudges.allowed() : true
             await MainActor.run { self.nudgesAllowed = allowed }
-            await Nudges.schedule(Nudge.plan(library, settings: settings), library: library)
-            await then?()
+            await Nudges.schedule(Nudge.plan(library, settings: settings, quietUntil: quiet), library: library)
         }
     }
 

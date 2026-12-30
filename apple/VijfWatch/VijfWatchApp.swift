@@ -26,8 +26,6 @@ struct VijfWatchApp: App {
         .onChange(of: phase) {
             if phase == .active { model.becameActive() }
         }
-
-        WKNotificationScene(controller: NudgeController.self, category: Nudges.category)
     }
 }
 
@@ -36,6 +34,7 @@ enum WatchRoute: Hashable {
     case study
     case browse
     case nudges
+    case challenge
 }
 
 /// Deck → boxes → study, as on the phone. With exactly one deck it opens straight into it.
@@ -52,20 +51,21 @@ struct WatchRoot: View {
                     case .study: WatchStudyView()
                     case .browse: WatchBrowseView()
                     case .nudges: NudgeSettingsView()
+                    case .challenge: ChallengeView()
                     }
                 }
         }
         .onAppear(perform: openOnlyDeck)
         .onChange(of: model.library.decks.map(\.id)) { openOnlyDeck() }
-        .onChange(of: model.openDeck) { openTappedDeck() }
-        .onAppear(perform: openTappedDeck)
+        .onChange(of: model.showChallenge) { showChallenge() }
+        .onAppear(perform: showChallenge)
     }
 
-    /// A tapped nudge: its deck's boxes.
-    private func openTappedDeck() {
-        guard let id = model.openDeck else { return }
-        model.openDeck = nil
-        if model.library.deck(id) != nil { path = [.deck(id)] }
+    /// A tapped nudge: the challenge, over the deck list.
+    private func showChallenge() {
+        guard model.showChallenge else { return }
+        model.showChallenge = false
+        path = [.challenge]
     }
 
     private func openOnlyDeck() {
@@ -89,6 +89,7 @@ struct DeckListView: View {
                     .font(.footnote).foregroundStyle(VJ.mute).multilineTextAlignment(.center).padding()
             } else {
                 List {
+                    ChallengeRow(path: $path)
                     Section {
                         ForEach(library.decks) { deck in
                             DeckRow(deck: deck, path: $path)

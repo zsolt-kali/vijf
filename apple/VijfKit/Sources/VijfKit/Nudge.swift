@@ -1,29 +1,34 @@
 import Foundation
 
-/// Nudges (SPEC.md → Apple Watch → Nudges): a few times a day the watch shows one due word as a
-/// notification, to answer right there. These are the rules: the setting, which word each nudge
-/// shows, and which word comes next. Scheduling the notifications is the watch app's job.
+/// Nudges (SPEC.md → Apple Watch → Nudges and the challenge): a few times a day the watch says
+/// "5 words for you"; tapping the notification opens a challenge (`Challenge`). These are the
+/// rules: the setting, and which nudges there are. Scheduling the notifications is the watch app's job.
 public enum Nudge {
-    /// On or off, and the hours of the day the nudges come at. Saved on the watch.
+    /// On or off, the hours of the day the nudges come at, and the words per challenge. Saved on the watch.
     public struct Settings: Codable, Equatable, Sendable {
         public var on: Bool
         /// Hours of the day (0–23), in order, no repeats.
         public var hours: [Int]
+        /// Words per challenge: one of `wordChoices`.
+        public var words: Int
 
-        public init(on: Bool = true, hours: [Int] = Settings.standard.hours) {
+        public init(on: Bool = true, hours: [Int] = [9, 13, 19], words: Int = 5) {
             self.on = on
             self.hours = Settings.clean(hours)
+            self.words = Settings.wordChoices.contains(words) ? words : 5
         }
 
-        public static let standard = Settings(on: true, hours: [9, 13, 19])
+        public static let standard = Settings()
         /// The hours a nudge can be set to: waking hours.
         public static let choices = Array(6...22)
+        public static let wordChoices = [5, 10, 15]
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
-            on = (try? c.decode(Bool.self, forKey: .on)) ?? true
             let h = Settings.clean((try? c.decode([Int].self, forKey: .hours)) ?? [])
-            hours = h.isEmpty ? Settings.standard.hours : h
+            self.init(on: (try? c.decode(Bool.self, forKey: .on)) ?? true,
+                      hours: h.isEmpty ? Settings.standard.hours : h,
+                      words: (try? c.decode(Int.self, forKey: .words)) ?? 5)
         }
 
         static func clean(_ hours: [Int]) -> [Int] { Array(Set(hours.filter { (0...23).contains($0) })).sorted() }
@@ -35,6 +40,9 @@ public enum Nudge {
             return t.dropLast().joined(separator: ", ") + " and " + t.last!
         }
 
+        /// The day's goal: a challenge per nudge. Nil when nudges are off.
+        public var dailyGoal: Int? { on ? hours.count * words : nil }
+
         /// Decoded from the saved bytes; the standard setting when there are none or they don't read.
         public static func decode(_ data: Data?) -> Settings {
             data.flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } ?? .standard
@@ -42,20 +50,21 @@ public enum Nudge {
         public func encoded() -> Data { (try? JSONEncoder().encode(self)) ?? Data() }
     }
 
-    /// Words answered one after another from a single nudge, at most.
-    public static let wordsPerNudge = 3
     /// How far ahead nudges are planned. They are planned again whenever the library changes,
     /// so this only matters while the watch app doesn't run.
     public static let daysAhead = 7
+    /// After a finished challenge, nudges are quiet this long.
+    public static let quietAfterChallenge: TimeInterval = 2 * 3600
 
-    /// One planned nudge: when, and the word it shows.
+    /// One planned nudge: when, how many words its challenge will have, and the first one (the teaser).
     public struct Planned: Equatable, Sendable {
         public let at: Date
-        public let cardId: Int
+        public let words: Int
+        public let firstCardId: Int
     }
 
-    /// The cards due on the day starting at `dayStart`, in every deck, in the order nudges show
-    /// them: the lowest box first, then the card due longest, then the oldest.
+    /// The cards due on the day starting at `dayStart`, in every deck, in the order challenges
+    /// show them: the lowest box first, then the card due longest, then the oldest.
     public static func due(in library: Library, dayStart: Int64, calendar: Calendar = .current) -> [Card] {
         library.cards
             .filter { $0.isDue(dayStart: dayStart, calendar: calendar) }
@@ -66,11 +75,12 @@ public enum Nudge {
             }
     }
 
-    /// The nudges from `now` on, for `days` days: one per hour of the setting, each showing a
-    /// different word due that day. A nudge with no word left for it is skipped, so on a day with
-    /// nothing due there is none. Nothing when the setting is off.
-    public static func plan(_ library: Library, settings: Settings, now: Date = Date(), days: Int = daysAhead,
-                            calendar: Calendar = .current) -> [Planned] {
+    /// The nudges from `now` on, for `days` days: one per hour of the setting, each for the next
+    /// `words` words due that day, as if the nudges before it were done. A nudge with no word left
+    /// for it is skipped, so on a day with nothing due there is none; so is one before
+    /// `quietUntil` (just after a finished challenge). Nothing when the setting is off.
+    public static func plan(_ library: Library, settings: Settings, now: Date = Date(), quietUntil: Date? = nil,
+                            days: Int = daysAhead, calendar: Calendar = .current) -> [Planned] {
         guard settings.on else { return [] }
         let today = calendar.startOfDay(for: now)
         var planned: [Planned] = []
@@ -79,19 +89,60 @@ public enum Nudge {
             let cards = due(in: library, dayStart: Day.start(of: day, calendar: calendar), calendar: calendar)
             var next = 0
             for hour in settings.hours {
-                guard let at = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day), at > now else { continue }
+                guard let at = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day), at > now,
+                      at >= (quietUntil ?? .distantPast) else { continue }
                 guard next < cards.count else { break }
-                planned.append(Planned(at: at, cardId: cards[next].id))
-                next += 1
+                let words = min(settings.words, cards.count - next)
+                planned.append(Planned(at: at, words: words, firstCardId: cards[next].id))
+                next += words
             }
         }
         return planned
     }
 
-    /// The word to show after answering one from a nudge, or nil when the nudge is over: the
-    /// first card still due today, after `step` words (1 for the first) of `wordsPerNudge`.
-    public static func next(after step: Int, in library: Library, now: Date = Date(), calendar: Calendar = .current) -> Card? {
-        guard step < wordsPerNudge else { return nil }
-        return due(in: library, dayStart: Day.start(of: now, calendar: calendar), calendar: calendar).first
+    /// The notification's title: "5 words for you", "1 word for you".
+    public static func title(words: Int) -> String { words == 1 ? "1 word for you" : "\(words) words for you" }
+}
+
+/// A challenge (SPEC.md → Apple Watch → the challenge): a few due words from every deck, lowest
+/// box first, answered one after the other. No rounds: a missed word doesn't come back in the
+/// same challenge. The answers themselves go through `Library.answer`, as in a study session.
+public struct Challenge: Equatable, Sendable {
+    public let cardIds: [Int]
+    public private(set) var answered = 0
+    public private(set) var known = 0
+
+    /// The first `size` words due today; nil when nothing is due.
+    public init?(library: Library, size: Int, now: Date = Date(), calendar: Calendar = .current) {
+        let ids = Nudge.due(in: library, dayStart: Day.start(of: now, calendar: calendar), calendar: calendar)
+            .prefix(size).map(\.id)
+        guard !ids.isEmpty else { return nil }
+        cardIds = ids
+    }
+
+    public var total: Int { cardIds.count }
+    public var isDone: Bool { answered >= total }
+    public var currentCardId: Int? { isDone ? nil : cardIds[answered] }
+    /// The counter: "2 / 5" shows position 2.
+    public var position: Int { min(answered + 1, total) }
+
+    public mutating func answer(known k: Bool) {
+        guard !isDone else { return }
+        answered += 1
+        if k { known += 1 }
+    }
+
+    /// The end screen: "4 of 5 known."
+    public var summary: String { "\(known) of \(total) known." }
+
+    /// The words answered today, in a challenge or not: the cards last seen today.
+    public static func answeredToday(in library: Library, now: Date = Date(), calendar: Calendar = .current) -> Int {
+        let start = Day.start(of: now, calendar: calendar)
+        return library.cards.filter { ($0.seenAt ?? .min) >= start }.count
+    }
+
+    /// "Today: 10 / 15", or "Today: 10" without a goal.
+    public static func todayText(answered: Int, goal: Int?) -> String {
+        goal.map { "Today: \(answered) / \($0)" } ?? "Today: \(answered)"
     }
 }

@@ -102,11 +102,14 @@ The Watch is for studying only. It keeps its own copy of your decks, so it works
 phone nearby, and sends every answer to the phone. If you answer the same card on both before
 they sync, the most recent answer wins.
 
-**Nudges:** you don't have to remember to open vijf. At 9:00, 13:00 and 19:00 the Watch shows you
-a word that is due. Raise your wrist to read it, scroll down to see the Dutch, and tap
-**Not yet** or **I know it** right in the notification. That counts just like studying in the
-app, and the next word follows, up to 3 at a time. When nothing is due, there's no nudge.
-Change the hours, or turn nudges off, under **Nudges** below the deck list on the Watch.
+**Nudges and the challenge:** you don't have to remember to open vijf. At 9:00, 13:00 and
+19:00 the Watch tells you "5 words for you". Tap **Start** and you get a short challenge: 5 words
+that are due, from all your decks, the shakiest first. Flip each card and answer **Not yet** or
+**I know it**, just like studying. At the end you see how many you knew and how many words you've
+done today, like "Today: 10 / 15", and **5 more** if you're in the mood. When nothing is due,
+there's no nudge. You can also start a challenge any time from the **Challenge** row at the top
+of the Watch's deck list. Under **Nudges** below the deck list you can pick 5, 10 or 15 words
+per challenge, change the hours, or turn nudges off.
 
 ### Which version do I have?
 
