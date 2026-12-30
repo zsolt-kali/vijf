@@ -312,21 +312,31 @@ Saved data and restored backups both go through `migrate()` in `web/index.html`:
   face's accent colour and the rest are white; on full-colour faces the top bar is vijf yellow
   and the rest light, as in the icon. It shows no counts.
 - **Nudges:** so you don't have to remember to open vijf, the watch comes to you.
-  - At set hours (9:00, 13:00 and 19:00 unless you change them) a notification shows one word due
-    today, from any deck: the lowest box first, then the card due longest. Each nudge of a day
-    shows a different word; a nudge with no word left for it, or on a day with nothing due, is
-    skipped.
-  - The glance shows the word in your language. The long look shows it filling the screen;
-    scrolling down shows the Dutch on yellow, then **Not yet** and **I know it**. Answering there
-    counts as an answer in the app (box, spacing, days in a row, sent to the phone) without
-    opening vijf. A word answered since in the app or on the phone isn't answered twice.
-  - After an answer, the next word due comes up a moment later, up to 3 words per nudge.
-  - Tapping the notification opens vijf at that word's deck. While vijf is open, no nudge shows.
-  - **Nudges** under the deck list: a switch (on by default; its line says the hours or "No
-    nudges") and, while on, the hours 6:00 to 22:00 to pick from (any number, at least one).
-    The setting is kept on the watch. If notifications for vijf are off, it says so in red.
-  - Nudges are planned a week ahead and again whenever the words or the setting change, so
-    they always show a word that is due.
+  - At set hours (9:00, 13:00 and 19:00 unless you change them) a notification says
+    "5 words for you" and "First: the house" (the first word). Each nudge of a day is for the
+    next words due that day, so a nudge with no word left for it, or on a day with nothing due,
+    is skipped; so is a nudge in the 2 hours after a finished challenge.
+  - **Start** on the notification (or tapping it) opens vijf at a new challenge. While vijf is
+    open, no nudge shows.
+  - Nudges are planned a week ahead and again whenever the words or the setting change.
+- **The challenge:** a few due words from every deck, the lowest box first, then the card due
+  longest.
+  - As many words as **Words per challenge** (5, 10 or 15; 5 by default), or fewer when fewer
+    are due.
+  - The study card (tap to flip) with **Not yet** / **I know it**, the counter ("2 / 5")
+    top-right and "Challenge" as the title. Answers count as in a study session (box, spacing,
+    days in a row, sent to the phone). No rounds: a missed word doesn't come back in the same
+    challenge. A word answered on the phone since it started is skipped without an answer.
+  - At the end: "Challenge done.", "4 of 5 known.", "Today: 8 / 15" (the words answered today,
+    in a challenge or not, out of the day's goal: nudges × words; without nudges just "Today: 8"),
+    **5 more** while words are due (saying how many: "3 more"), and **Done** back to the deck list.
+  - **Challenge** is the first row of the deck list, with "5 words · Today: 5 / 15", "Continue ·
+    2 / 5" for an unfinished challenge (it carries on until a nudge starts a new one), or
+    "Done for today" (greyed out).
+  - **Nudges** under the deck list: **Words per challenge**, a switch (on by default; its line
+    says the hours or "No nudges") and, while on, the hours 6:00 to 22:00 to pick from (any
+    number, at least one). The setting is kept on the watch. If notifications for vijf are off,
+    it says so in red.
 - Always dark (watchOS), using the dark value of every colour token.
 - **Offline:** the watch keeps its own copy of the decks, so it works without the phone nearby.
 - **Sync** (WatchConnectivity):

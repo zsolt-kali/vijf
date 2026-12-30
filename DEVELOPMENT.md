@@ -334,3 +334,13 @@ schedules them. The setting lives on the watch, because that is where the nudges
 *Considered:* a plain "5 words due" reminder (against: you'd still have to open the app); browser
 notifications for the web app (against: without a push server they need the vijf tab open, and
 Safari shows no buttons in them).
+
+### 32. Nudges open a challenge instead of one answer in the notification
+One word per nudge (#70) was too little to feel like learning (#72). A nudge now says "5 words for
+you" and opens a challenge in the app: a few due words from every deck, weakest first, with the
+usual card and answers, "4 of 5 known." and "Today: 10 / 15" at the end, and **5 more** for more.
+Answering in the notification went: one way to answer, not two. The challenge has no rounds (a
+miss is due tomorrow anyway), so it stays about a minute. "Today" counts every word answered
+today, so studying a deck counts too, and the goal is simply nudges × words, with no second streak.
+*Considered:* keeping answers in the notification (against: two ways to do one thing), a separate
+challenge streak (against: Days in a row already says whether the day is done).
